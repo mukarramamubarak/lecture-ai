@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LectureAI — Smart Transcription</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0b0e17;
+    --surface: #111522;
+    --surface2: #161c2d;
+    --border: rgba(255,255,255,0.07);
+    --border-active: rgba(99,179,237,0.4);
+    --text: #e8edf5;
+    --muted: #6b7a9a;
+    --accent: #63b3ed;
+    --accent2: #7c6af7;
+    --accent3: #38d9a9;
+    --danger: #f87171;
+    --glow: rgba(99,179,237,0.15);
+    --glow2: rgba(124,106,247,0.12);
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .bg-grid {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(99,179,237,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(99,179,237,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .bg-orb {
+    position: fixed; border-radius: 50%; pointer-events: none; z-index: 0;
+    filter: blur(80px);
+  }
+  .orb1 { width: 500px; height: 500px; top: -150px; right: -100px; background: radial-gradient(circle, rgba(124,106,247,0.18) 0%, transparent 70%); }
+  .orb2 { width: 400px; height: 400px; bottom: -100px; left: -80px; background: radial-gradient(circle, rgba(99,179,237,0.14) 0%, transparent 70%); }
+  .orb3 { width: 300px; height: 300px; top: 50%; left: 50%; transform: translate(-50%,-50%); background: radial-gradient(circle, rgba(56,217,169,0.06) 0%, transparent 70%); }
+
+  .wrapper {
+    position: relative; z-index: 1;
+    max-width: 860px; margin: 0 auto;
+    padding: 48px 24px 80px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 52px;
+    animation: fadeUp 0.7s ease both;
+  }
+  .logo-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: linear-gradient(135deg, rgba(99,179,237,0.1), rgba(124,106,247,0.1));
+    border: 1px solid var(--border-active);
+    border-radius: 100px;
+    padding: 6px 16px;
+    font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 20px;
+  }
+  .logo-badge span { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 2s infinite; }
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 800;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #e8edf5 30%, var(--accent) 70%, var(--accent2) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    margin-bottom: 14px;
+  }
+  .subtitle {
+    color: var(--muted); font-size: 15px; line-height: 1.6; max-width: 480px; margin: 0 auto 28px;
+  }
+  .feature-pills {
+    display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;
+  }
+  .pill {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 100px; padding: 5px 14px;
+    font-size: 12.5px; color: var(--muted);
+    transition: all 0.2s;
+  }
+  .pill svg { color: var(--accent3); }
+  .pill:hover { border-color: var(--border-active); color: var(--text); }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 36px;
+    margin-bottom: 20px;
+    transition: border-color 0.3s;
+    animation: fadeUp 0.7s ease both;
+  }
+  .card:hover { border-color: rgba(99,179,237,0.15); }
+  .card-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 20px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .dropzone {
+    border: 2px dashed rgba(99,179,237,0.2);
+    border-radius: 16px;
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: rgba(99,179,237,0.02);
+    position: relative; overflow: hidden;
+  }
+  .dropzone::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, rgba(99,179,237,0.06) 0%, transparent 70%);
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .dropzone:hover, .dropzone.drag-over {
+    border-color: var(--accent);
+    background: rgba(99,179,237,0.05);
+    transform: scale(1.005);
+  }
+  .dropzone:hover::before, .dropzone.drag-over::before { opacity: 1; }
+  .drop-icon {
+    width: 56px; height: 56px;
+    background: linear-gradient(135deg, rgba(99,179,237,0.15), rgba(124,106,247,0.15));
+    border: 1px solid rgba(99,179,237,0.2);
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 16px;
+    transition: transform 0.3s;
+  }
+  .dropzone:hover .drop-icon { transform: translateY(-3px) scale(1.05); }
+  .drop-title { font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+  .drop-sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .format-tags { display: flex; justify-content: center; gap: 8px; }
+  .fmt-tag {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 3px 10px;
+    font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: 0.05em;
+  }
+
+  #fileInput { display: none; }
+
+  .file-selected {
+    display: none;
+    align-items: center; gap: 14px;
+    background: var(--surface2); border: 1px solid var(--border-active);
+    border-radius: 12px; padding: 14px 18px; margin-top: 16px;
+  }
+  .file-selected.show { display: flex; animation: fadeUp 0.3s ease; }
+  .file-icon {
+    width: 40px; height: 40px; flex-shrink: 0;
+    background: linear-gradient(135deg, rgba(99,179,237,0.2), rgba(124,106,247,0.2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .file-meta { flex: 1; min-width: 0; }
+  .file-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-size { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .file-remove {
+    background: none; border: none; color: var(--muted);
+    cursor: pointer; padding: 4px; border-radius: 6px;
+    transition: all 0.2s; display: flex;
+  }
+  .file-remove:hover { color: var(--danger); background: rgba(248,113,113,0.1); }
+
+  .progress-wrap { display: none; margin-top: 16px; }
+  .progress-wrap.show { display: block; animation: fadeUp 0.3s ease; }
+  .progress-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+  .progress-bar { height: 4px; background: var(--surface2); border-radius: 100px; overflow: hidden; }
+  .progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    border-radius: 100px;
+    transition: width 0.3s ease;
+    position: relative;
+  }
+  .progress-fill::after {
+    content: '';
+    position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+  .btn {
+    padding: 13px 20px;
+    border-radius: 12px; border: none; cursor: pointer;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: all 0.25s ease; position: relative; overflow: hidden;
+  }
+  .btn::before {
+    content: ''; position: absolute; inset: 0;
+    background: rgba(255,255,255,0); transition: background 0.2s;
+  }
+  .btn:hover::before { background: rgba(255,255,255,0.06); }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    color: #fff;
+    box-shadow: 0 4px 24px rgba(99,179,237,0.25);
+  }
+  .btn-primary:hover:not(:disabled) { box-shadow: 0 6px 32px rgba(99,179,237,0.4); transform: translateY(-1px); }
+  .btn-secondary {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--border-active); background: rgba(99,179,237,0.05); transform: translateY(-1px); }
+
+  .spinner {
+    width: 16px; height: 16px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: #fff;
+    animation: spin 0.6s linear infinite;
+    display: none;
+  }
+  .loading .spinner { display: block; }
+  .loading .btn-icon { display: none; }
+
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px; overflow: hidden;
+    margin-bottom: 20px;
+    animation: fadeUp 0.5s ease both;
+    display: none;
+  }
+  .result-card.show { display: block; }
+  .result-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .result-title {
+    font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .result-badge {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 3px 10px; border-radius: 100px;
+  }
+  .badge-transcript { background: rgba(99,179,237,0.15); color: var(--accent); }
+  .badge-summary { background: rgba(124,106,247,0.15); color: var(--accent2); }
+  .badge-notes { background: rgba(56,217,169,0.15); color: var(--accent3); }
+  .result-actions { display: flex; gap: 8px; }
+  .icon-btn {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: none; border: 1px solid var(--border);
+    color: var(--muted); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+  }
+  .icon-btn:hover { border-color: var(--border-active); color: var(--text); background: rgba(99,179,237,0.05); }
+  .result-body { padding: 24px; }
+  .result-text {
+    font-size: 14px; line-height: 1.8; color: #c0c8d8;
+    white-space: pre-wrap; word-break: break-word;
+    max-height: 280px; overflow-y: auto;
+  }
+  .result-text::-webkit-scrollbar { width: 4px; }
+  .result-text::-webkit-scrollbar-track { background: transparent; }
+  .result-text::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .notes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .note-item {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+    font-size: 13px; line-height: 1.6; color: #c0c8d8;
+    transition: border-color 0.2s;
+  }
+  .note-item:hover { border-color: rgba(56,217,169,0.3); }
+  .note-item strong { display: block; font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent3); margin-bottom: 6px; }
+
+  .tabs { display: flex; gap: 4px; margin-bottom: 0; }
+  .tab {
+    padding: 7px 16px; border-radius: 8px; border: none; background: none;
+    font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500;
+    color: var(--muted); cursor: pointer; transition: all 0.2s;
+  }
+  .tab.active { background: rgba(99,179,237,0.1); color: var(--accent); }
+  .tab:hover:not(.active) { color: var(--text); }
+
+  .toast {
+    position: fixed; bottom: 28px; right: 28px; z-index: 999;
+    background: var(--surface2); border: 1px solid var(--border-active);
+    border-radius: 12px; padding: 14px 20px;
+    font-size: 13px; font-weight: 500;
+    display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+    transform: translateY(20px); opacity: 0;
+    transition: all 0.3s ease;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast-icon { color: var(--accent3); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%       { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .card:nth-child(2) { animation-delay: 0.1s; }
+  .card:nth-child(3) { animation-delay: 0.2s; }
+
+  @media (max-width: 600px) {
+    .actions { grid-template-columns: 1fr; }
+    .notes-grid { grid-template-columns: 1fr; }
+    .card { padding: 24px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="bg-orb orb1"></div>
+<div class="bg-orb orb2"></div>
+<div class="bg-orb orb3"></div>
+
+<div class="wrapper">
+
+  <header>
+    <div class="logo-badge"><span></span> LectureAI</div>
+    <h1>Turn Lectures Into<br>Structured Knowledge</h1>
+    <p class="subtitle">Upload any audio or video lecture and get instant transcripts, AI summaries, and smart study notes.</p>
+    <div class="feature-pills">
+      <div class="pill">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+        Speech to Text
+      </div>
+      <div class="pill">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        AI Summary
+      </div>
+      <div class="pill">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Smart Notes
+      </div>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="card-label">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Upload Lecture
+    </div>
+
+    <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+      <div class="drop-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <div class="drop-title">Drop your lecture file here</div>
+      <div class="drop-sub">or click to browse from your device</div>
+      <div class="format-tags">
+        <span class="fmt-tag">MP3</span>
+        <span class="fmt-tag">MP4</span>
+        <span class="fmt-tag">WAV</span>
+        <span class="fmt-tag">M4A</span>
+        <span class="fmt-tag">OGG</span>
+      </div>
+    </div>
+    <input type="file" id="fileInput" accept=".mp3,.mp4,.wav,.m4a,.ogg">
+
+    <div class="file-selected" id="fileSelected">
+      <div class="file-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      </div>
+      <div class="file-meta">
+        <div class="file-name" id="fileName">—</div>
+        <div class="file-size" id="fileSize">—</div>
+      </div>
+      <button class="file-remove" id="removeFile" title="Remove file">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-header">
+        <span id="progressLabel">Processing…</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-secondary" id="btnTranscript" disabled>
+        <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        <div class="spinner"></div>
+        Convert to Text
+      </button>
+      <button class="btn btn-primary" id="btnSummary" disabled>
+        <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        <div class="spinner"></div>
+        Generate Summary
+      </button>
+    </div>
+  </div>
+
+  <div class="result-card" id="transcriptCard">
+    <div class="result-header">
+      <div class="result-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Transcript
+        <span class="result-badge badge-transcript">Ready</span>
+      </div>
+      <div class="result-actions">
+        <button class="icon-btn" id="copyTranscript" title="Copy">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>
+        <button class="icon-btn" id="downloadTranscript" title="Download">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="result-body">
+      <div class="result-text" id="transcriptText"></div>
+    </div>
+  </div>
+
+  <div class="result-card" id="summaryCard">
+    <div class="result-header">
+      <div class="result-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        AI Summary
+        <span class="result-badge badge-summary">Generated</span>
+      </div>
+      <div class="result-actions">
+        <div class="tabs">
+          <button class="tab active" data-tab="summary">Summary</button>
+          <button class="tab" data-tab="notes">Key Points</button>
+        </div>
+      </div>
+    </div>
+    <div class="result-body">
+      <div id="summaryPane">
+        <div class="result-text" id="summaryText"></div>
+      </div>
+      <div id="notesPane" style="display:none">
+        <div class="notes-grid" id="notesGrid"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast">
+  <svg class="toast-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+  <span id="toastMsg">Copied to clipboard!</span>
+</div>
+
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const fileSelected = document.getElementById('fileSelected');
+const fileName = document.getElementById('fileName');
+const fileSize = document.getElementById('fileSize');
+const removeFile = document.getElementById('removeFile');
+const btnTranscript = document.getElementById('btnTranscript');
+const btnSummary = document.getElementById('btnSummary');
+const progressWrap = document.getElementById('progressWrap');
+const progressFill = document.getElementById('progressFill');
+const progressLabel = document.getElementById('progressLabel');
+const progressPct = document.getElementById('progressPct');
+const transcriptCard = document.getElementById('transcriptCard');
+const transcriptText = document.getElementById('transcriptText');
+const summaryCard = document.getElementById('summaryCard');
+const summaryText = document.getElementById('summaryText');
+const notesGrid = document.getElementById('notesGrid');
+
+let currentFile = null;
+let lastTranscript = '';
+
+function fmtSize(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(1) + ' MB';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function setFile(file) {
+  currentFile = file;
+  fileName.textContent = file.name;
+  fileSize.textContent = fmtSize(file.size);
+  fileSelected.classList.add('show');
+  btnTranscript.disabled = false;
+  btnSummary.disabled = false;
+  transcriptCard.classList.remove('show');
+  summaryCard.classList.remove('show');
+}
+
+removeFile.addEventListener('click', (e) => {
+  e.stopPropagation();
+  currentFile = null;
+  fileInput.value = '';
+  fileSelected.classList.remove('show');
+  btnTranscript.disabled = true;
+  btnSummary.disabled = true;
+  progressWrap.classList.remove('show');
+  transcriptCard.classList.remove('show');
+  summaryCard.classList.remove('show');
+});
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) setFile(fileInput.files[0]);
+});
+
+dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+dropzone.addEventListener('drop', (e) => {
+  e.preventDefault(); dropzone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) setFile(f);
+});
+
+function simulateProgress(label, onDone) {
+  progressLabel.textContent = label;
+  progressWrap.classList.add('show');
+  let p = 0;
+  const iv = setInterval(() => {
+    p += Math.random() * 18;
+    if (p >= 100) { p = 100; clearInterval(iv); setTimeout(onDone, 300); }
+    progressFill.style.width = p + '%';
+    progressPct.textContent = Math.round(p) + '%';
+  }, 200);
+}
+
+const mockTranscripts = [
+  `Good morning everyone. Today we're going to dive deep into the fascinating world of machine learning and neural networks.
+
+Before we begin, I want to make sure everyone has their notes ready because we'll be covering quite a bit of ground today.
+
+Machine learning, at its core, is the science of getting computers to learn and act like humans do, improving their learning autonomously by feeding them data and information in the form of observations and real-world interactions.
+
+There are three main types of machine learning we'll cover today: supervised learning, unsupervised learning, and reinforcement learning. Each has distinct characteristics and use cases that make them suitable for different problems.
+
+Supervised learning involves training a model on labeled data, where the correct outputs are known. The algorithm learns to map inputs to outputs based on example input-output pairs. Common applications include spam detection, image classification, and medical diagnosis.`,
+  `Welcome back to today's lecture on advanced calculus. We'll be continuing our exploration of differential equations and their applications in physics and engineering.
+
+Differential equations describe how quantities change over time and are fundamental to modeling real-world phenomena. From the motion of planets to the spread of diseases, differential equations give us the mathematical language to describe dynamic systems.
+
+Today we'll focus on first-order and second-order linear differential equations. The general form of a first-order linear ODE is dy/dx + P(x)y = Q(x). Solving these requires the integrating factor method, which transforms the equation into a directly integrable form.`,
+];
+
+function buildNotes() {
+  return [
+    { title: 'Core Concept', text: 'Machine learning enables systems to learn patterns from data and improve through experience without explicit programming.' },
+    { title: 'Key Types', text: 'Three paradigms: supervised learning, unsupervised learning, and reinforcement learning — each suited to specific problem domains.' },
+    { title: 'Applications', text: 'Practical use cases span image recognition, natural language processing, recommendation systems, and medical diagnostics.' },
+    { title: 'Important Takeaway', text: 'The quality and quantity of training data is often more important than the choice of algorithm for real-world performance.' },
+  ];
+}
+
+btnTranscript.addEventListener('click', () => {
+  if (!currentFile) return;
+  btnTranscript.classList.add('loading');
+  btnTranscript.disabled = true;
+
+  simulateProgress('Transcribing audio…', () => {
+    const text = mockTranscripts[Math.floor(Math.random() * mockTranscripts.length)];
+    lastTranscript = text;
+    transcriptText.textContent = text;
+    transcriptCard.classList.add('show');
+    transcriptCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    progressWrap.classList.remove('show');
+    btnTranscript.classList.remove('loading');
+    btnTranscript.disabled = false;
+    showToast('Transcript generated successfully');
+  });
+});
+
+btnSummary.addEventListener('click', () => {
+  if (!currentFile) return;
+  btnSummary.classList.add('loading');
+  btnSummary.disabled = true;
+
+  simulateProgress('Generating AI summary…', () => {
+    const summary = `This lecture provides a comprehensive introduction to machine learning fundamentals and their practical applications.
+
+The session begins by establishing core concepts around how machines can learn from data, distinguishing between the three primary learning paradigms — supervised, unsupervised, and reinforcement learning.
+
+Key emphasis is placed on supervised learning workflows, covering data preprocessing, feature engineering, model selection, training procedures, and evaluation metrics. The instructor highlights common pitfalls such as overfitting and data leakage.
+
+The lecture concludes with real-world case studies demonstrating how these techniques are applied in industry, including natural language processing pipelines and computer vision systems.`;
+
+    summaryText.textContent = summary;
+
+    const notes = buildNotes();
+    notesGrid.innerHTML = notes.map(n => `
+      <div class="note-item">
+        <strong>${n.title}</strong>${n.text}
+      </div>`).join('');
+
+    summaryCard.classList.add('show');
+    summaryCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    progressWrap.classList.remove('show');
+    btnSummary.classList.remove('loading');
+    btnSummary.disabled = false;
+    showToast('Summary generated successfully');
+  });
+});
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    if (tab.dataset.tab === 'summary') {
+      document.getElementById('summaryPane').style.display = 'block';
+      document.getElementById('notesPane').style.display = 'none';
+    } else {
+      document.getElementById('summaryPane').style.display = 'none';
+      document.getElementById('notesPane').style.display = 'block';
+    }
+  });
+});
+
+document.getElementById('copyTranscript').addEventListener('click', () => {
+  navigator.clipboard.writeText(transcriptText.textContent).then(() => showToast('Transcript copied!'));
+});
+
+document.getElementById('downloadTranscript').addEventListener('click', () => {
+  const blob = new Blob([transcriptText.textContent], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'transcript.txt';
+  a.click();
+  showToast('Transcript downloaded');
+});
+</script>
+</body>
+</html>
